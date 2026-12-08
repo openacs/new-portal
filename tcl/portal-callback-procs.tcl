@@ -22,21 +22,25 @@ ad_proc -public -callback search::datasource -impl portal_datasource {} {
 
 } {
     set bodies {}
-    db_foreach all_static_portlets {             
-	select body
-	from portal_element_map pem,
-	    portal_pages pp,
-	    portal_element_parameters pep,
-	    static_portal_content spc
-        where pp.portal_id = :object_id
-            and pem.page_id = pp.page_id
-            and pem.state != 'hidden'
-	    and name = 'static_portlet'
-	    and pep.element_id = pem.element_id
-	    and pep.key = 'package_id'
-            and cast(pep.value as integer) = spc.package_id
-    } {
-	append bodies [ad_html_text_convert -from text/html -to text/plain -- $body]
+    # Static portlets are optional; their content table does not exist
+    # when the static-portlet package is not installed.
+    if {[apm_package_installed_p static-portlet]} {
+        db_foreach all_static_portlets {             
+    	select body
+    	from portal_element_map pem,
+    	    portal_pages pp,
+    	    portal_element_parameters pep,
+    	    static_portal_content spc
+            where pp.portal_id = :object_id
+                and pem.page_id = pp.page_id
+                and pem.state != 'hidden'
+    	    and name = 'static_portlet'
+    	    and pep.element_id = pem.element_id
+    	    and pep.key = 'package_id'
+                and cast(pep.value as integer) = spc.package_id
+        } {
+    	append bodies [ad_html_text_convert -from text/html -to text/plain -- $body]
+        }
     }
 
     return [list object_id $object_id \

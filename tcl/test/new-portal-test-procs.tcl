@@ -3,6 +3,38 @@ ad_library {
     Tests for portals
 }
 
+aa_register_case -cats {api smoke production_safe} -procs {
+    callback::search::datasource::impl::portal_datasource
+} portal_search_optional_static_portlet {
+    Portal search works without static-portlet and continues to extract
+    static portlet content when the package is installed.
+} {
+    aa_stub apm_package_installed_p {return 0}
+    aa_stub db_foreach {
+        error "Portal search must not query static-portlet tables when it is absent"
+    }
+    set datasource [lindex [callback -impl portal_datasource search::datasource -object_id 0] 0]
+    aa_unstub db_foreach
+    aa_unstub apm_package_installed_p
+    aa_equals "Object ID is preserved without static-portlet" [dict get $datasource object_id] 0
+    aa_equals "Content is empty without static-portlet" [dict get $datasource content] ""
+    aa_equals "Storage type is text" [dict get $datasource storage_type] text
+    aa_equals "MIME type is plain text" [dict get $datasource mime] text/plain
+
+    aa_stub apm_package_installed_p {return 1}
+    aa_stub db_foreach {
+        if {$statement_name ne "all_static_portlets"} {error "Unexpected query $statement_name"}
+        upvar 1 body body
+        set body {<p>Static portlet content</p>}
+        uplevel 1 [lindex $args 0]
+    }
+    set datasource [lindex [callback -impl portal_datasource search::datasource -object_id 0] 0]
+    aa_unstub db_foreach
+    aa_unstub apm_package_installed_p
+    aa_equals "Static portlet content is extracted when installed" \
+        [string trim [dict get $datasource content]] "Static portlet content"
+}
+
 aa_register_case -cats api -procs {
     portal::create
     portal::delete
